@@ -110,11 +110,25 @@ def parse_epic_deals(data):
     return result
 
 
+def is_free_deal(d):
+    """Платная игра, которую сейчас отдают со скидкой 100%."""
+    return float(d.get("salePrice") or 1) == 0 and float(d.get("normalPrice") or 0) > 0
+
+
+def epic_deals_free():
+    """Скидки 100% в Epic из CheapShark: они тоже считаются раздачей."""
+    data = fetch_json("https://www.cheapshark.com/api/1.0/deals",
+                      {"storeID": 25, "onSale": 1, "upperPrice": 0, "pageSize": 60})
+    return [{"key": i["key"], "title": i["title"], "store": "Epic Games", "url": i["url"], "until": "",
+             "worth": i["old_price"], "cover_id": i["cover_id"], "thumb": i["thumb"]}
+            for i in parse_epic_deals([d for d in data if is_free_deal(d)])]
+
+
 def epic_deals(page=0, sort="popular"):
     data = fetch_json("https://www.cheapshark.com/api/1.0/deals",
                       {"storeID": 25, "onSale": 1, "pageSize": 60, "pageNumber": page,
                        "sortBy": EPIC_SORTS.get(sort, "DealRating")})
-    return {"items": parse_epic_deals(data), "next": page + 1 if len(data) == 60 else None}
+    return {"items": parse_epic_deals([d for d in data if not is_free_deal(d)]), "next": page + 1 if len(data) == 60 else None}
 
 
 def steam_deals(cc="kz", min_discount=50, pages=3):
@@ -228,7 +242,7 @@ def gamerpower_free():
 def all_giveaways(cc="kz"):
     """Возвращает (список, ошибки). Сбой одного источника не ломает остальные."""
     items, errors = [], []
-    for name, func in (("Steam", lambda: steam_free(cc)), ("Epic", lambda: epic_free(cc)), ("GamerPower", gamerpower_free)):
+    for name, func in (("Steam", lambda: steam_free(cc)), ("Epic", lambda: epic_free(cc)), ("Epic (скидки 100%)", epic_deals_free), ("GamerPower", gamerpower_free)):
         try:
             items += func()
         except Exception as exc:
