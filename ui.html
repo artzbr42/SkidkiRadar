@@ -132,8 +132,8 @@ async function details(g) {
       h("button", {className:"btn green", onclick:async () => {await api("/api/watch", {appid:g.appid, title:g.title, target:+target.value || 50}); close(); toast("Добавлено в желаемое: " + g.title); poll()}}, g.target ? "Изменить" : "В желаемое"),
       g.target ? h("button", {className:"btn gray", onclick:async () => {await api("/api/unwatch", {appid:g.appid}); close(); poll()}}, "Удалить") : null) : null,
     h("div", {className:"btns"},
-      open ? h("button", {className:"btn", onclick:() => api("/api/open", {url:open})}, "Открыть страницу") : null,
-      g.appid ? h("button", {className:"btn gray", onclick:() => api("/api/open", {url:"steam://store/" + Number(g.appid)})}, "Открыть в клиенте Steam") : null,
+      open ? h("button", {className:"btn", onclick:() => api("/api/open", {url:open})},
+        open.startsWith("https://store.steampowered.com/") ? "Открыть в Steam" : "Открыть страницу") : null,
       h("button", {className:"btn gray", onclick:() => {close(); agent = S.agents[1]; page = "ai"; draw(); $("q").value = "Стоит ли сейчас брать " + g.title + "?"}}, "Спросить ИИ"),
       h("button", {className:"btn gray", onclick:close}, "Закрыть"))));
   m.style.display = "flex";

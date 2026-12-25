@@ -253,11 +253,36 @@ def set_autostart(enabled):
                 pass
 
 
+STEAM_PAGE = re.compile(r"https://store\.steampowered\.com/(app|sub|bundle)/(\d+)(?:[/?][\w/?=&.%-]*)?")
+
+
+def steam_installed():
+    if sys.platform != "win32":
+        return False
+    import winreg
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"steam\Shell\Open\Command"))
+        return True
+    except OSError:
+        return False
+
+
+def steam_link(url):
+    """Адрес страницы магазина Steam -> ссылка для клиента Steam, иначе None."""
+    m = STEAM_PAGE.fullmatch(url)
+    if not m:
+        return None
+    kind, number = m.groups()
+    if kind == "app":
+        return "steam://store/" + number
+    return f"steam://openurl/https://store.steampowered.com/{kind}/{number}/"
+
+
 def open_link(url):
-    """Открывает только веб-страницы и страницу игры в клиенте Steam."""
-    if re.fullmatch(r"steam://store/\d+", url):
-        if sys.platform == "win32":
-            os.startfile(url)
+    """Страницы Steam открывает в клиенте (если он установлен), остальное — в браузере."""
+    client = steam_link(url)
+    if client and steam_installed():
+        os.startfile(client)
     elif url.startswith("https://"):
         webbrowser.open(url)
 
