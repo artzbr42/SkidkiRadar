@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Скидки Радар</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px "Segoe UI",system-ui,sans-serif;color:#c7d5e0;background:linear-gradient(#1b2838,#121a25 600px) #121a25;min-height:100vh}
+header{position:sticky;top:0;z-index:5;background:#171a21;display:flex;gap:22px;align-items:center;padding:0 24px;height:60px;box-shadow:0 2px 10px #0008}
+.logo{font-weight:800;letter-spacing:2px;color:#fff;white-space:nowrap}.logo b{color:#66c0f4}
+nav{display:flex;gap:2px}nav button{background:none;border:0;border-bottom:3px solid transparent;color:#b8b6b4;font:600 13px inherit;text-transform:uppercase;padding:20px 10px 17px;cursor:pointer;white-space:nowrap}
+nav button:hover{color:#fff}nav button.on{color:#66c0f4;border-color:#66c0f4}
+input,select,textarea{background:#316282;border:1px solid #0006;border-radius:3px;color:#fff;padding:8px 10px;font:inherit}
+input::placeholder{color:#a9c4d6}select option{background:#1f3347}
+#search{margin-left:auto;width:230px;min-width:100px}
+.btn{background:linear-gradient(90deg,#47bfff,#1a6fd4);border:0;border-radius:3px;color:#fff;padding:8px 18px;cursor:pointer;font:600 14px inherit}
+.btn:hover{filter:brightness(1.15)}.btn.gray{background:#2a475e}.btn.green{background:linear-gradient(#8bc53f,#5c8a1e)}
+main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
+#status{font-size:12px;color:#8f98a0;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:1px;color:#fff;margin:22px 0 10px}
+.hero{display:grid;grid-template-columns:2fr 1fr;background:#0f1923;box-shadow:0 0 20px #0009;cursor:pointer;height:300px}
+.hero .pic{height:300px}.hero .side{padding:20px;display:flex;flex-direction:column;gap:12px}.hero h3{color:#fff;font-size:22px;font-weight:500}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px}.dots i{width:16px;height:9px;background:#ffffff30;border-radius:2px;cursor:pointer}.dots i.on{background:#ffffffa0}
+.pic{position:relative;background:linear-gradient(135deg,#2a475e,#16202d);display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center;color:#66c0f4;font-weight:600}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:#16202d;cursor:pointer;box-shadow:0 2px 8px #0006;transition:transform .12s}.card:hover{transform:translateY(-3px);background:#22364a}
+.card .pic{aspect-ratio:460/215}.card .t{padding:8px 10px 0;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px 10px;gap:8px;font-size:12px;color:#8f98a0}
+.row{display:grid;grid-template-columns:120px 1fr auto;gap:14px;align-items:center;background:#16202d;margin-bottom:5px;cursor:pointer;padding-right:10px}
+.row:hover{background:#2a475e}.row .pic{height:56px;font-size:10px}.row .t{color:#fff}
+.price{display:flex;align-items:center;background:#000a;white-space:nowrap}
+.pct{background:#4c6b22;color:#beee11;font-weight:700;font-size:17px;padding:4px 8px}
+.was{text-decoration:line-through;color:#738895;font-size:12px;padding:0 6px}.now{color:#beee11;padding:0 8px 0 2px}
+.empty{padding:30px;text-align:center;color:#8f98a0;background:#16202d}
+#modal{position:fixed;inset:0;background:#000b;z-index:10;display:none;align-items:center;justify-content:center;padding:20px}
+.box{background:#1b2838;width:560px;max-height:90vh;overflow:auto;box-shadow:0 0 40px #000}.box .pic{aspect-ratio:460/215}.box div.body{padding:18px;display:flex;flex-direction:column;gap:12px}.box h3{color:#fff;font-size:22px;font-weight:500}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#chat{background:#0f1923;height:calc(100vh - 290px);min-height:260px;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.msg{max-width:80%;padding:10px 14px;border-radius:6px;white-space:pre-wrap;background:#22364a;align-self:flex-start}.msg.user{align-self:flex-end;background:#2b5c82;color:#fff}
+.form{display:grid;grid-template-columns:240px 1fr;gap:12px;max-width:720px;align-items:center}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:20;display:flex;flex-direction:column;gap:8px;width:340px}
+.toast{background:#22364a;border-left:4px solid #66c0f4;padding:12px 14px;box-shadow:0 4px 20px #000a;white-space:pre-line;cursor:pointer}
+@media(max-width:900px){header{flex-wrap:wrap;height:auto;gap:8px;padding:8px 12px}nav{flex-wrap:wrap}nav button{padding:8px}.hero{grid-template-columns:1fr;height:auto}.form{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="logo">СКИДКИ<b>РАДАР</b></div><nav id="nav"></nav><input id="search" placeholder="поиск игры ⏎"></header>
+<main><div id="status"><span id="stext">Подключение…</span><button class="btn gray" id="refresh">Обновить</button></div><div id="page"></div></main>
+<div id="modal"><div class="box" id="box"></div></div><div id="toasts"></div>
+<script>
+const TOKEN = location.hash.slice(1) || sessionStorage.t || "";
+sessionStorage.t = TOKEN; history.replaceState(null, "", "/");
+const PAGES = {store:"Магазин", free:"Раздачи", deals:"Скидки", watch:"Желаемое", ai:"ИИ-агенты", settings:"Настройки"};
+let S = null, page = "store", slide = 0, found = [], since = 0, agent = "", chats = {}, thinking = false, lastDraw = "";
+
+async function api(path, data = {}) {
+  const r = await fetch(path, {method:"POST", headers:{"X-Token":TOKEN, "Content-Type":"application/json"}, body:JSON.stringify(data)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Нет связи с программой. Запустите её заново.");
+  return j;
+}
+// весь внешний текст вставляется только как текст, не как HTML
+function h(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+  return e;
+}
+const $ = id => document.getElementById(id);
+const safe = u => /^https:\/\//.test(u || "") ? u : "";
+const covers = {};  // запасные обложки по appid, спрашиваем один раз
+function pic(g) {
+  const box = h("div", {className:"pic"}, g.title || "");
+  const urls = [g.image, g.thumb].filter(safe);
+  const img = h("img", {loading:"lazy", alt:""});
+  let asked = false;
+  const next = async () => {
+    if (urls.length) { img.src = urls.shift(); return; }
+    if (g.appid && !asked) {
+      asked = true;
+      covers[g.appid] = covers[g.appid] || api("/api/cover", {appid:g.appid}).then(r => r.image).catch(() => "");
+      const u = safe(await covers[g.appid]);
+      if (u) { img.src = u; return; }
+    }
+    img.remove();
+  };
+  img.onerror = next;
+  if (urls.length || g.appid) { box.append(img); next(); }
+  return box;
+}
+function price(g) {
+  if (g.store) return h("div", {className:"price"}, h("span", {className:"pct"}, "FREE"), g.worth ? h("span", {className:"was"}, g.worth) : null, h("span", {className:"now"}, "Бесплатно"));
+  return h("div", {className:"price"}, g.discount ? h("span", {className:"pct"}, "-" + g.discount + "%") : null,
+    g.discount && g.old_price ? h("span", {className:"was"}, g.old_price) : null, h("span", {className:"now"}, g.price || "…"));
+}
+const card = g => h("div", {className:"card", onclick:() => details(g)}, pic(g), h("div", {className:"t"}, g.title),
+  h("div", {className:"foot"}, h("span", {}, g.store ? g.store + (g.until ? " · до " + g.until : "") : g.target ? "ждём -" + g.target + "%" : ""), price(g)));
+const row = g => h("div", {className:"row", onclick:() => details(g)}, pic(g), h("div", {className:"t"}, g.title), price(g));
+const list = (items, make, cls, empty) => items.length ? h("div", {className:cls}, items.map(make)) : h("div", {className:"empty"}, S.busy ? "Загружаю…" : empty);
+
+function hero() {
+  const items = [...S.giveaways.slice(0, 3), ...S.deals.slice(0, 5)];
+  if (!items.length) return null;
+  slide %= items.length;
+  const g = items[slide];
+  return h("div", {}, h("div", {className:"hero", onclick:() => details(g)}, pic(g),
+      h("div", {className:"side"}, h("h3", {}, g.title), h("div", {}, g.store ? "Бесплатная раздача в " + g.store : "Скидка в Steam"),
+        g.until ? h("div", {}, "До " + g.until) : null, price(g))),
+    h("div", {className:"dots"}, items.map((_, i) => h("i", {className:i === slide ? "on" : "", onclick:() => {slide = i; draw()}}))));
+}
+
+async function details(g) {
+  const m = $("modal"), box = $("box");
+  const info = h("div", {}, g.appid ? "Загружаю отзывы и описание…" : "");
+  const target = h("input", {type:"number", min:1, max:100, value:g.target || 50, style:"width:80px"});
+  const open = safe(g.url) || (g.appid ? "https://store.steampowered.com/app/" + g.appid + "/" : "");
+  box.replaceChildren(pic(g), h("div", {className:"body"}, h("h3", {}, g.title), h("div", {className:"btns"}, price(g)), info,
+    g.appid ? h("div", {className:"btns"}, "Сообщить о скидке от", target, "%",
+      h("button", {className:"btn green", onclick:async () => {await api("/api/watch", {appid:g.appid, title:g.title, target:+target.value || 50}); close(); toast("Добавлено в желаемое: " + g.title); poll()}}, g.target ? "Изменить" : "В желаемое"),
+      g.target ? h("button", {className:"btn gray", onclick:async () => {await api("/api/unwatch", {appid:g.appid}); close(); poll()}}, "Удалить") : null) : null,
+    h("div", {className:"btns"},
+      open ? h("button", {className:"btn", onclick:() => api("/api/open", {url:open})}, "Открыть страницу") : null,
+      g.appid ? h("button", {className:"btn gray", onclick:() => api("/api/open", {url:"steam://store/" + Number(g.appid)})}, "Открыть в клиенте Steam") : null,
+      h("button", {className:"btn gray", onclick:() => {close(); agent = S.agents[1]; page = "ai"; draw(); $("q").value = "Стоит ли сейчас брать " + g.title + "?"}}, "Спросить ИИ"),
+      h("button", {className:"btn gray", onclick:close}, "Закрыть"))));
+  m.style.display = "flex";
+  if (!g.appid) return;
+  try {
+    const i = await api("/api/info", {appid:g.appid});
+    info.replaceChildren(h("p", {}, new DOMParser().parseFromString(i.description || "", "text/html").body.textContent),
+      h("p", {style:"margin-top:8px;color:#66c0f4"}, (i.reviews_total ? "Положительных отзывов: " + i.reviews_positive_percent + "% из " + i.reviews_total : "Отзывов нет") + (i.genres.length ? " · " + i.genres.join(", ") : "")));
+    if (!g.price && i.price) box.querySelector(".price").replaceWith(price({...g, ...i.price}));
+  } catch (e) { info.textContent = "Не удалось загрузить описание: " + e.message; }
+}
+const close = () => $("modal").style.display = "none";
+$("modal").onclick = e => {if (e.target.id === "modal") close()};
+document.addEventListener("keydown", e => {if (e.key === "Escape") close()});
+
+function chatPage() {
+  agent = agent || S.agents[0];
+  const msgs = chats[agent] || [];
+  const box = h("div", {id:"chat"}, msgs.length ? msgs.map(m => h("div", {className:"msg " + m.role}, m.content))
+    : h("div", {className:"msg"}, "Например: «кооперативная игра на двоих, недорого», «что забрать бесплатно сегодня?»" + (S.has_key ? "" : "\n\nСначала добавьте API-ключ в настройках.")),
+    thinking ? h("div", {className:"msg"}, "Агент думает и проверяет цены…") : null);
+  const q = h("input", {id:"q", placeholder:"Ваш вопрос", style:"flex:1", onkeydown:e => {if (e.key === "Enter") ask()}});
+  setTimeout(() => box.scrollTop = box.scrollHeight);
+  return [h("div", {className:"btns"}, S.agents.map(a => h("button", {className:"btn" + (a === agent ? "" : " gray"), onclick:() => {agent = a; draw()}}, a))),
+    box, h("div", {className:"btns"}, q, h("button", {className:"btn", onclick:ask}, "Спросить"))];
+}
+async function ask() {
+  const text = $("q").value.trim(), who = agent;
+  if (!text || thinking) return;
+  const msgs = chats[who] = chats[who] || [];
+  msgs.push({role:"user", content:text}); $("q").value = ""; thinking = true; draw();
+  let answer;
+  try { answer = (await api("/api/ask", {agent:who, history:msgs.slice(-9)})).answer; }
+  catch (e) { answer = e.message; }
+  msgs.push({role:"assistant", content:answer}); thinking = false;
+  if (page === "ai") draw();
+}
+
+function settingsPage() {
+  const c = S.config;
+  const inp = (v, type = "text") => h("input", {type, value:v});
+  const f = {cc:inp(c.cc), interval:inp(c.interval, "number"), min_discount:inp(c.min_discount, "number"),
+    provider:h("select", {}, Object.keys(S.providers).map(p => h("option", {}, p))), base_url:inp(c.base_url), model:inp(c.model),
+    api_key:inp("", "password"), notify:h("input", {type:"checkbox", checked:c.notify}), autostart:h("input", {type:"checkbox", checked:c.autostart})};
+  f.provider.value = c.provider;
+  f.api_key.placeholder = S.has_key ? "сохранён; введите новый, чтобы заменить" : "";
+  f.provider.onchange = () => {[f.base_url.value, f.model.value] = S.providers[f.provider.value]; f.api_key.value = ""; f.api_key.placeholder = "ключ этого сервиса"};
+  const names = {cc:"Регион Steam (kz, ru, us…)", interval:"Обновлять каждые, минут", min_discount:"Показывать скидки от, %", provider:"ИИ-сервис",
+    base_url:"Адрес API", model:"Модель", api_key:"API-ключ", notify:"Уведомления", autostart:"Запускать вместе с Windows"};
+  const save = async () => {
+    const data = {};
+    for (const [k, e] of Object.entries(f)) data[k] = e.type === "checkbox" ? e.checked : e.value;
+    try { await api("/api/settings", data); toast("Настройки сохранены"); await poll(); draw(); } catch (e) { toast(e.message); }
+  };
+  return [h("h2", {}, "Настройки"), h("div", {className:"form"}, Object.entries(f).map(([k, e]) => [h("label", {}, names[k]), h("div", {}, e)]), h("div"), h("div", {}, h("button", {className:"btn", onclick:save}, "Сохранить")))];
+}
+
+function draw() {
+  $("nav").replaceChildren(...Object.entries(PAGES).map(([k, v]) => h("button", {className:k === page ? "on" : "", onclick:() => {page = k; draw(); scrollTo(0, 0)}},
+    v + (k === "free" && S && S.giveaways.length ? " (" + S.giveaways.length + ")" : ""))));
+  if (!S) return;
+  const title = t => h("h2", {}, t);
+  const views = {
+    store:() => [hero(), title("Бесплатно прямо сейчас"), list(S.giveaways.slice(0, 8), card, "grid", "Раздач не найдено"),
+      title("Крупные скидки"), list(S.deals.slice(0, 12), card, "grid", "Скидок не найдено")],
+    free:() => [title("Бесплатные раздачи"), list(S.giveaways, card, "grid", "Раздач не найдено")],
+    deals:() => [title("Скидки Steam от " + S.config.min_discount + "%"), list(S.deals, row, "", "Скидок не найдено")],
+    watch:() => [title("Желаемое"), list(S.watchlist, card, "grid", "Пусто. Найдите игру через поиск вверху и нажмите «В желаемое».")],
+    search:() => [title("Результаты поиска"), list(found, row, "", "Ничего не найдено")],
+    ai:chatPage, settings:settingsPage};
+  $("page").replaceChildren(...[views[page]()].flat().filter(Boolean));
+}
+
+function toast(text) {
+  const t = h("div", {className:"toast", onclick(){this.remove()}}, text);
+  $("toasts").append(t); setTimeout(() => t.remove(), 9000);
+}
+async function poll() {
+  try {
+    S = await api("/api/state", {since});
+    since = S.news_count;
+    if (S.news.length) {
+      const text = S.news.slice(0, 5).join("\n") + (S.news.length > 5 ? "\n…и ещё " + (S.news.length - 5) : "");
+      toast(text);
+    }
+    $("stext").textContent = S.busy ? "Обновляю…" : S.status;
+    const now = JSON.stringify([S.deals, S.giveaways, S.watchlist, S.busy]);
+    // чат, настройки и поиск не перерисовываем, чтобы не сбивать ввод
+    if (now !== lastDraw && !["ai", "settings", "search"].includes(page)) draw(); else if (!lastDraw) draw();
+    lastDraw = now;
+  } catch (e) { $("stext").textContent = e.message; }
+}
+$("refresh").onclick = async () => {await api("/api/refresh"); $("stext").textContent = "Обновляю…"};
+$("search").onkeydown = async e => {
+  if (e.key !== "Enter" || !e.target.value.trim()) return;
+  $("stext").textContent = "Ищу…";
+  try {
+    found = (await api("/api/search", {term:e.target.value.trim()})).map(g => ({...g, image:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/" + g.appid + "/header.jpg"}));
+    page = "search"; draw(); $("stext").textContent = S.status;
+  } catch (err) { $("stext").textContent = err.message; }
+};
+draw(); poll(); setInterval(poll, 4000);
+setInterval(() => {if (page === "store" && $("modal").style.display !== "flex") {slide++; draw()}}, 7000);
+</script></body></html>
