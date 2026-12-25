@@ -75,6 +75,48 @@ def _steam_search(cc, pages=1, **extra):
     return items
 
 
+SORTS = {"popular": "", "cheap": "Price_ASC", "reviews": "Reviews_DESC"}
+
+
+def steam_page(cc="kz", start=0, sort="popular", min_discount=0):
+    """Одна порция ленты скидок Steam. next = None, когда лента кончилась."""
+    params = {"query": "", "start": start, "count": 100, "specials": 1, "infinite": 1, "cc": cc, "l": "russian"}
+    if SORTS.get(sort):
+        params["sort_by"] = SORTS[sort]
+    data = fetch_json(STORE + "/search/results/", params)
+    found = parse_search_html(data.get("results_html", ""))
+    total = data.get("total_count", 0)
+    if not found and start < total:
+        raise ValueError("Steam изменил разметку страницы, нужен новый разбор")
+    following = start + 100
+    return {"items": [i for i in found if i["discount"] >= min_discount],
+            "next": following if found and following < total else None}
+
+
+EPIC_SORTS = {"popular": "DealRating", "cheap": "Price", "discount": "Savings"}
+
+
+def parse_epic_deals(data):
+    result = []
+    for d in data:
+        appid = d.get("steamAppID")
+        appid = int(appid) if appid and str(appid).isdigit() else None
+        deal = urllib.parse.quote(urllib.parse.unquote(d.get("dealID", "")), safe="")
+        result.append({"key": "epicdeal:" + deal, "title": d.get("title", "?"), "shop": "Epic Games",
+                       "url": "https://www.cheapshark.com/redirect?dealID=" + deal,
+                       "discount": round(float(d.get("savings") or 0)),
+                       "old_price": "$" + d.get("normalPrice", ""), "price": "$" + d.get("salePrice", ""),
+                       "cover_id": appid, "thumb": d.get("thumb", "")})
+    return result
+
+
+def epic_deals(page=0, sort="popular"):
+    data = fetch_json("https://www.cheapshark.com/api/1.0/deals",
+                      {"storeID": 25, "onSale": 1, "pageSize": 60, "pageNumber": page,
+                       "sortBy": EPIC_SORTS.get(sort, "DealRating")})
+    return {"items": parse_epic_deals(data), "next": page + 1 if len(data) == 60 else None}
+
+
 def steam_deals(cc="kz", min_discount=50, pages=3):
     return [i for i in _steam_search(cc, pages=pages) if i["discount"] >= min_discount]
 

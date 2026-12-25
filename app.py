@@ -153,6 +153,10 @@ class Radar:
             self.wake.set()
         elif path == "/api/search":
             return sources.search_game(str(data["term"]), self.cfg["cc"])
+        elif path == "/api/steam":
+            return sources.steam_page(self.cfg["cc"], max(0, int(data["start"])), str(data["sort"]), int(data["discount"]))
+        elif path == "/api/epic":
+            return sources.epic_deals(max(0, int(data["start"])), str(data["sort"]))
         elif path == "/api/cover":
             return {"image": sources.cover(int(data["appid"]))}
         elif path == "/api/open":

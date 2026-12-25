@@ -46,7 +46,7 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:1px;color:#fff;margin:
 <script>
 const TOKEN = location.hash.slice(1) || sessionStorage.t || "";
 sessionStorage.t = TOKEN; history.replaceState(null, "", "/");
-const PAGES = {store:"Магазин", free:"Раздачи", deals:"Скидки", watch:"Желаемое", ai:"ИИ-агенты", settings:"Настройки"};
+const PAGES = {store:"Магазин", steam:"Steam", epic:"Epic Games", free:"Раздачи", watch:"Желаемое", ai:"ИИ-агенты", settings:"Настройки"};
 let S = null, page = "store", slide = 0, found = [], since = 0, agent = "", chats = {}, thinking = false, lastDraw = "";
 
 async function api(path, data = {}) {
@@ -64,23 +64,41 @@ function h(tag, props = {}, ...kids) {
 const $ = id => document.getElementById(id);
 const safe = u => /^https:\/\//.test(u || "") ? u : "";
 const covers = {};  // запасные обложки по appid, спрашиваем один раз
-function pic(g) {
+// не больше трёх запросов обложек одновременно, чтобы Steam не заблокировал
+let coverActive = 0; const coverQueue = [];
+function getCover(appid) {
+  if (!covers[appid]) covers[appid] = new Promise(done => {coverQueue.push([appid, done]); pumpCovers()});
+  return covers[appid];
+}
+function pumpCovers() {
+  while (coverActive < 3 && coverQueue.length) {
+    const [appid, done] = coverQueue.shift(); coverActive++;
+    api("/api/cover", {appid}).then(r => done(r.image), () => {delete covers[appid]; done("")})
+      .finally(() => {coverActive--; pumpCovers()});
+  }
+}
+const CDN = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/";
+function pic(g, big) {
   const box = h("div", {className:"pic"}, g.title || "");
-  const urls = [g.image, g.thumb].filter(safe);
+  const id = g.appid || g.cover_id;
+  // сначала крупные варианты; миниатюра thumb только если других нет
+  const urls = [big && id ? CDN + id + "/capsule_616x353.jpg" : "", g.image || (id ? CDN + id + "/header.jpg" : ""),
+    (g.thumb || "").replace(/capsule_[^\/?]+\.jpg/, "header.jpg")].filter(u => safe(u) && u !== g.thumb);
+  let last = safe(g.thumb);
   const img = h("img", {loading:"lazy", alt:""});
   let asked = false;
   const next = async () => {
     if (urls.length) { img.src = urls.shift(); return; }
-    if (g.appid && !asked) {
+    if (id && !asked) {
       asked = true;
-      covers[g.appid] = covers[g.appid] || api("/api/cover", {appid:g.appid}).then(r => r.image).catch(() => "");
-      const u = safe(await covers[g.appid]);
+      const u = safe(await getCover(id));
       if (u) { img.src = u; return; }
     }
+    if (last) { img.src = last; last = ""; return; }
     img.remove();
   };
   img.onerror = next;
-  if (urls.length || g.appid) { box.append(img); next(); }
+  if (urls.length || id || last) { box.append(img); next(); }
   return box;
 }
 function price(g) {
@@ -89,7 +107,7 @@ function price(g) {
     g.discount && g.old_price ? h("span", {className:"was"}, g.old_price) : null, h("span", {className:"now"}, g.price || "…"));
 }
 const card = g => h("div", {className:"card", onclick:() => details(g)}, pic(g), h("div", {className:"t"}, g.title),
-  h("div", {className:"foot"}, h("span", {}, g.store ? g.store + (g.until ? " · до " + g.until : "") : g.target ? "ждём -" + g.target + "%" : ""), price(g)));
+  h("div", {className:"foot"}, h("span", {}, g.store ? g.store + (g.until ? " · до " + g.until : "") : g.target ? "ждём -" + g.target + "%" : g.shop || ""), price(g)));
 const row = g => h("div", {className:"row", onclick:() => details(g)}, pic(g), h("div", {className:"t"}, g.title), price(g));
 const list = (items, make, cls, empty) => items.length ? h("div", {className:cls}, items.map(make)) : h("div", {className:"empty"}, S.busy ? "Загружаю…" : empty);
 
@@ -98,7 +116,7 @@ function hero() {
   if (!items.length) return null;
   slide %= items.length;
   const g = items[slide];
-  return h("div", {}, h("div", {className:"hero", onclick:() => details(g)}, pic(g),
+  return h("div", {}, h("div", {className:"hero", onclick:() => details(g)}, pic(g, true),
       h("div", {className:"side"}, h("h3", {}, g.title), h("div", {}, g.store ? "Бесплатная раздача в " + g.store : "Скидка в Steam"),
         g.until ? h("div", {}, "До " + g.until) : null, price(g))),
     h("div", {className:"dots"}, items.map((_, i) => h("i", {className:i === slide ? "on" : "", onclick:() => {slide = i; draw()}}))));
@@ -173,6 +191,52 @@ function settingsPage() {
   return [h("h2", {}, "Настройки"), h("div", {className:"form"}, Object.entries(f).map(([k, e]) => [h("label", {}, names[k]), h("div", {}, e)]), h("div"), h("div", {}, h("button", {className:"btn", onclick:save}, "Сохранить")))];
 }
 
+// ---------- бесконечные ленты ----------
+const FEEDS = {
+  steam:{path:"/api/steam", sort:"popular", discount:0, sorts:{popular:"Популярные", cheap:"Сначала дешёвые", reviews:"По отзывам"}},
+  epic:{path:"/api/epic", sort:"popular", discount:0, sorts:{popular:"Лучшие предложения", cheap:"Сначала дешёвые", discount:"Самые большие скидки"}}};
+let observer = null;
+function resetFeed(f) { Object.assign(f, {items:[], next:0, loading:false, error:"", gen:(f.gen || 0) + 1}); }
+Object.values(FEEDS).forEach(resetFeed);
+
+function feedPage(name) {
+  const f = FEEDS[name], shop = name === "steam" ? "Steam" : "Epic Games";
+  const grid = h("div", {className:"grid"}, f.items.map(i => i.el = i.el || card(i)));
+  const note = h("div", {className:"empty"});
+  const select = (value, options, change) => {
+    const s = h("select", {onchange:() => {change(s.value); resetFeed(f); draw()}}, Object.entries(options).map(([v, t]) => h("option", {value:v}, t)));
+    s.value = value; return s;
+  };
+  const gen = f.gen;
+  const load = async () => {
+    if (f.loading || f.next === null || f.error || gen !== f.gen || page !== name) return;
+    f.loading = true; note.textContent = "Загружаю ещё…";
+    try {
+      const r = await api(f.path, {start:f.next, sort:f.sort, discount:f.discount});
+      if (gen !== f.gen) return;
+      const seen = new Set(f.items.map(i => i.key));
+      const fresh = r.items.filter(i => !seen.has(i.key));
+      f.items.push(...fresh); f.next = r.next;
+      f.loading = false;
+      if (page === name) draw();  // перерисовка сохраняет позицию прокрутки
+    } catch (e) {
+      if (gen !== f.gen) return;
+      f.loading = false; f.error = e.message; if (page === name) draw();
+    }
+  };
+  if (f.error) note.replaceChildren("Не загрузилось: " + f.error + " ", h("button", {className:"btn", onclick:() => {f.error = ""; draw()}}, "Повторить"));
+  else note.textContent = f.next === null ? (f.items.length ? "Это всё" : "Ничего не найдено") : "Загружаю ещё…";
+  if (observer) observer.disconnect();
+  observer = new IntersectionObserver(es => {if (es.some(e => e.isIntersecting)) load()}, {rootMargin:"800px"});
+  observer.observe(note);
+  const free = S.giveaways.filter(g => g.store === shop);
+  return [free.length ? [h("h2", {}, "Бесплатно в " + shop), h("div", {className:"grid"}, free.map(card))] : null,
+    h("h2", {}, "Скидки " + shop + (name === "epic" ? " (цены в долларах, данные CheapShark)" : "")),
+    h("div", {className:"btns", style:"margin-bottom:12px"}, select(f.sort, f.sorts, v => f.sort = v),
+      name === "steam" ? select(f.discount, {0:"Любая скидка", 50:"от 50%", 75:"от 75%", 90:"от 90%"}, v => f.discount = +v) : null),
+    grid, note];
+}
+
 function draw() {
   $("nav").replaceChildren(...Object.entries(PAGES).map(([k, v]) => h("button", {className:k === page ? "on" : "", onclick:() => {page = k; draw(); scrollTo(0, 0)}},
     v + (k === "free" && S && S.giveaways.length ? " (" + S.giveaways.length + ")" : ""))));
@@ -180,13 +244,14 @@ function draw() {
   const title = t => h("h2", {}, t);
   const views = {
     store:() => [hero(), title("Бесплатно прямо сейчас"), list(S.giveaways.slice(0, 8), card, "grid", "Раздач не найдено"),
-      title("Крупные скидки"), list(S.deals.slice(0, 12), card, "grid", "Скидок не найдено")],
+      title("Крупные скидки"), list(S.deals, card, "grid", "Скидок не найдено"),
+      h("div", {className:"btns", style:"margin-top:16px"}, ["steam", "epic"].map(p => h("button", {className:"btn", onclick:() => {page = p; draw(); scrollTo(0, 0)}}, "Все скидки " + PAGES[p])))],
     free:() => [title("Бесплатные раздачи"), list(S.giveaways, card, "grid", "Раздач не найдено")],
-    deals:() => [title("Скидки Steam от " + S.config.min_discount + "%"), list(S.deals, row, "", "Скидок не найдено")],
+    steam:() => feedPage("steam"), epic:() => feedPage("epic"),
     watch:() => [title("Желаемое"), list(S.watchlist, card, "grid", "Пусто. Найдите игру через поиск вверху и нажмите «В желаемое».")],
     search:() => [title("Результаты поиска"), list(found, row, "", "Ничего не найдено")],
     ai:chatPage, settings:settingsPage};
-  $("page").replaceChildren(...[views[page]()].flat().filter(Boolean));
+  $("page").replaceChildren(...[views[page]()].flat(Infinity).filter(Boolean));
 }
 
 function toast(text) {
@@ -204,11 +269,11 @@ async function poll() {
     $("stext").textContent = S.busy ? "Обновляю…" : S.status;
     const now = JSON.stringify([S.deals, S.giveaways, S.watchlist, S.busy]);
     // чат, настройки и поиск не перерисовываем, чтобы не сбивать ввод
-    if (now !== lastDraw && !["ai", "settings", "search"].includes(page)) draw(); else if (!lastDraw) draw();
+    if (now !== lastDraw && !["ai", "settings", "search", "steam", "epic"].includes(page)) draw(); else if (!lastDraw) draw();
     lastDraw = now;
   } catch (e) { $("stext").textContent = e.message; }
 }
-$("refresh").onclick = async () => {await api("/api/refresh"); $("stext").textContent = "Обновляю…"};
+$("refresh").onclick = async () => {Object.values(FEEDS).forEach(resetFeed); if (FEEDS[page]) draw(); await api("/api/refresh"); $("stext").textContent = "Обновляю…"};
 $("search").onkeydown = async e => {
   if (e.key !== "Enter" || !e.target.value.trim()) return;
   $("stext").textContent = "Ищу…";
